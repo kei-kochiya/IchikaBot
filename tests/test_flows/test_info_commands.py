@@ -32,26 +32,28 @@ async def test_card_command_lookup_autocomplete_and_toggle(
     choices = await cog.card_autocomplete(make_interaction(), "EN Test 4")
     assert any(c.value == "3" for c in choices)
 
-    # Lookup by ID attaches cached WebP and interactive CardView
+    # Lookup by ID attaches trained WebP by default for 3★/4★ and interactive CardView
     inter = make_interaction()
     await cog.card_command.callback(cog, inter, card_name="3")
     reply = inter.last_reply
     assert isinstance(reply["embed"], discord.Embed)
     assert "EN Test 4*" in reply["embed"].title
-    assert any(f.filename == "card.webp" for f in reply["files"])
+    assert any(f.filename == "card_trained.webp" for f in reply["files"])
     view = reply["view"]
-    assert view.is_normal is True
+    assert view.is_normal is False
+    assert view.switch_button.label == "Untrained"
 
-    # Clicking Trained button toggles image & edits original response
+    # Clicking Untrained button toggles image with distinct filename & edits original response
     btn_inter = make_interaction()
     btn_inter.message = MagicMock(spec=discord.Message)
     btn_inter.message.embeds = [reply["embed"]]
     btn_inter.message.attachments = []
     await view.switch_callback(btn_inter)
-    assert view.is_normal is False
-    assert view.switch_button.label == "Normal"
+    assert view.is_normal is True
+    assert view.switch_button.label == "Trained"
     assert btn_inter.response.deferred is True
     assert len(btn_inter.edits) == 1
+    assert any(f.filename == "card_normal.webp" for f in btn_inter.edits[0]["attachments"])
 
     # Lookup by text name and missing card
     inter_name = make_interaction()

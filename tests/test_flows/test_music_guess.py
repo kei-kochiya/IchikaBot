@@ -32,6 +32,7 @@ def _guess_message(channel_id: int, author_id: int, content: str) -> MagicMock:
     msg.channel.id = channel_id
     msg.author.bot = False
     msg.author.id = author_id
+    msg.author.display_name = f"Player{author_id}"
     msg.author.mention = f"<@{author_id}>"
     msg.content = content
     msg.reply = AsyncMock()
@@ -102,6 +103,10 @@ async def test_concurrent_winners_and_error_resilience(mock_bot, monkeypatch):
         await asyncio.gather(cog.on_message(m1), cog.on_message(m2))
         await asyncio.sleep(0)
     assert m1.reply.call_count + m2.reply.call_count == 1
+    win_call = m1.reply.call_args if m1.reply.called else m2.reply.call_args
+    win_embed = win_call.kwargs["embed"]
+    assert "Đúng rồi! Xin chúc mừng" in win_embed.title
+    assert "needLe" in win_embed.description
     cleanup.assert_called_once_with(55)
 
     # Reply failure on win still frees channel

@@ -105,7 +105,7 @@ def test_gas_price_15h_refresh_window():
 # ── MercariCog (Shops via local TestServer + C2C lookup) ──────────────────────
 
 
-async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_interaction):
+async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_interaction, temp_db):
     assert (
         extract_item_info("https://jp.mercari.com/item/m12345678901?source=shared")[0]
         == "m12345678901"
@@ -211,6 +211,39 @@ async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_inter
         assert not err_inter.all_replies
     finally:
         await server.close()
+
+
+async def test_mercarirate_custom_percent_jpy_and_reset(mock_bot, make_interaction, temp_db):
+    from cogs.misc.mercari import MercariPricing, get_user_pricing
+
+    cog = MercariCog(mock_bot)
+    uid = 424242
+
+    # Default config for non-preferred user (182 + 10,000 VND)
+    inter_show = make_interaction(user_id=uid)
+    await cog.mercari_rate.callback(cog, inter_show)
+    assert "×182 +10,000đ" in inter_show.last_reply["content"]
+
+    # Set percentage-based fee (5% = 0.05x) with 0 fixed VND fee
+    inter_pct = make_interaction(user_id=uid)
+    await cog.mercari_rate.callback(cog, inter_pct, rate=180.0, fee_vnd=0, fee_percent=5.0)
+    pricing, is_custom = await get_user_pricing(uid)
+    assert is_custom is True
+    assert pricing == MercariPricing(rate=180.0, fee_vnd=0, fee_percent=5.0, fee_jpy=0)
+    assert pricing.compute(5000) == 945_000  # 5000 * 180 * 1.05
+
+    # Partial update adds fixed JPY proxy fee without losing rate/percent
+    inter_jpy = make_interaction(user_id=uid)
+    await cog.mercari_rate.callback(cog, inter_jpy, fee_jpy=300)
+    pricing2, _ = await get_user_pricing(uid)
+    assert pricing2.rate == 180.0 and pricing2.fee_percent == 5.0 and pricing2.fee_jpy == 300
+    assert pricing2.compute(5000) == round((5000 + 300) * 180.0 * 1.05)
+
+    # Reset restores built-in default
+    inter_reset = make_interaction(user_id=uid)
+    await cog.mercari_rate.callback(cog, inter_reset, reset=True)
+    pricing3, is_custom3 = await get_user_pricing(uid)
+    assert is_custom3 is False and pricing3.compute(1000) == 192_000
 
 
 # ── bot.py event & error routing ──────────────────────────────────────────────

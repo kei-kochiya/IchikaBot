@@ -382,6 +382,15 @@ async def set_user_setting(user_id: int, setting: str, value: str) -> None:
         )
 
 
+async def delete_user_setting(user_id: int, setting: str) -> None:
+    """Remove a saved user preference."""
+    async with _write_tx() as conn:
+        await conn.execute(
+            "DELETE FROM user_settings WHERE user_id=? AND setting=?",
+            (user_id, setting),
+        )
+
+
 # ── Public API — PJSK account linking, clears & transfer recovery ──────────────
 
 

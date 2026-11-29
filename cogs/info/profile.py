@@ -16,9 +16,11 @@ from utils.data.game_data import (
 )
 from utils.game.cards import (
     CardToggleView,
+    card_attachment_filename,
     get_card_image_url,
     get_random_card,
     is_pre_trained_card,
+    is_trained_image_path,
     supports_trained_art,
 )
 from utils.media.image_helper import get_card_image_path
@@ -95,7 +97,7 @@ class ProfileCog(commands.Cog):
             if attachment_url:
                 embed.set_image(url=attachment_url)
             else:
-                trained = is_pre_trained_card(card)
+                trained = supports_trained_art(card) or is_pre_trained_card(card)
                 embed.set_image(url=get_card_image_url(card["assetbundleName"], trained))
             rarity = (
                 "Birthday"
@@ -120,14 +122,17 @@ class ProfileCog(commands.Cog):
         card = self.get_random_card_for_character(char_id)
         file = None
         attachment_url = None
+        actual_trained = False
         if card:
-            initial_trained = is_pre_trained_card(card)
+            initial_trained = supports_trained_art(card) or is_pre_trained_card(card)
             img_path = await get_card_image_path(
                 card["assetbundleName"], is_trained=initial_trained
             )
+            actual_trained = is_trained_image_path(img_path, initial_trained)
             if img_path:
-                file = discord.File(img_path, filename="card.webp")
-                attachment_url = "attachment://card.webp"
+                filename = card_attachment_filename(actual_trained)
+                file = discord.File(img_path, filename=filename)
+                attachment_url = f"attachment://{filename}"
 
         embed = self.create_profile_embed(char_id, card, attachment_url=attachment_url)
         if embed is None:
@@ -138,7 +143,7 @@ class ProfileCog(commands.Cog):
         kwargs: dict = {"embed": embed}
         if card:
             if supports_trained_art(card):
-                kwargs["view"] = CardToggleView(embed, card, default_trained=False)
+                kwargs["view"] = CardToggleView(embed, card, default_trained=actual_trained)
             if file:
                 kwargs["file"] = file
         return kwargs

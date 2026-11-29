@@ -14,8 +14,10 @@ from utils.data.card_data import card_data
 from utils.data.game_data import get_character_name, get_unit_color
 from utils.game.cards import (
     CardToggleView,
+    card_attachment_filename,
     get_card_image_url,
     is_pre_trained_card,
+    is_trained_image_path,
     supports_trained_art,
 )
 from utils.media.image_helper import get_card_image_path
@@ -110,11 +112,13 @@ class CardOfDayCog(commands.Cog):
         can_toggle = supports_trained_art(card)
         is_trained = can_toggle or is_pre_trained_card(card)
         img_path = await get_card_image_path(card["assetbundleName"], is_trained=is_trained)
-        file = discord.File(img_path, filename="card.webp") if img_path else None
-        attachment_url = "attachment://card.webp" if file else None
+        actual_trained = is_trained_image_path(img_path, is_trained)
+        filename = card_attachment_filename(actual_trained)
+        file = discord.File(img_path, filename=filename) if img_path else None
+        attachment_url = f"attachment://{filename}" if file else None
 
         embed = self.create_card_embed(card, attachment_url=attachment_url)
-        view = CardToggleView(embed, card, default_trained=is_trained) if can_toggle else None
+        view = CardToggleView(embed, card, default_trained=actual_trained) if can_toggle else None
         send_kwargs: dict = {"embed": embed}
         if file:
             send_kwargs["file"] = file

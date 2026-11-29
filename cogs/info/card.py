@@ -13,7 +13,9 @@ from config import ASSETS_PATH, RARITY_ICONS
 from utils.data.card_data import card_data
 from utils.data.game_data import game_data, get_character_name, get_unit_color_hex
 from utils.game.cards import (
+    card_attachment_filename,
     is_pre_trained_card,
+    is_trained_image_path,
     supports_trained_art,
     update_card_attachment_message,
 )
@@ -23,17 +25,20 @@ logger = logging.getLogger(__name__)
 
 
 class CardView(discord.ui.View):
-    def __init__(self, card_data, char_data, base_image_url):
+    def __init__(self, card_data, char_data, base_image_url, initial_trained: bool | None = None):
         toggleable = supports_trained_art(card_data)
-        super().__init__(timeout=120 if toggleable else None)
+        super().__init__(timeout=180 if toggleable else None)
         self.card_data = card_data
         self.base_image_url = base_image_url
         self._lock = asyncio.Lock()
         is_pre_trained = is_pre_trained_card(card_data)
-        self.is_normal = not is_pre_trained
+        default_trained = (
+            (toggleable or is_pre_trained) if initial_trained is None else initial_trained
+        )
+        self.is_normal = not default_trained
 
         self.switch_button = discord.ui.Button(
-            label="Trained" if self.is_normal else "Normal",
+            label="Trained" if self.is_normal else "Untrained",
             style=discord.ButtonStyle.primary if self.is_normal else discord.ButtonStyle.secondary,
             custom_id=f"switch_{card_data['id']}_type",
         )
@@ -47,6 +52,12 @@ class CardView(discord.ui.View):
         self.add_item(self.switch_button)
         if not toggleable:
             self.stop()
+
+    def _sync_button(self) -> None:
+        self.switch_button.label = "Trained" if self.is_normal else "Untrained"
+        self.switch_button.style = (
+            discord.ButtonStyle.primary if self.is_normal else discord.ButtonStyle.secondary
+        )
 
     async def switch_callback(self, interaction: discord.Interaction):
         embed = (
@@ -66,16 +77,14 @@ class CardView(discord.ui.View):
 
         async with self._lock:
             self.is_normal = not self.is_normal
-            self.switch_button.label = "Trained" if self.is_normal else "Normal"
-            self.switch_button.style = (
-                discord.ButtonStyle.primary if self.is_normal else discord.ButtonStyle.secondary
-            )
+            self._sync_button()
 
             suffix = "card_normal.png" if self.is_normal else "card_after_training.png"
 
             def build_embed(url: str) -> discord.Embed:
-                embed.set_image(url=url)
-                return embed
+                updated = embed.copy()
+                updated.set_image(url=url)
+                return updated
 
             ok = await update_card_attachment_message(
                 interaction=interaction,
@@ -88,10 +97,7 @@ class CardView(discord.ui.View):
             )
             if not ok:
                 self.is_normal = not self.is_normal
-                self.switch_button.label = "Trained" if self.is_normal else "Normal"
-                self.switch_button.style = (
-                    discord.ButtonStyle.primary if self.is_normal else discord.ButtonStyle.secondary
-                )
+                self._sync_button()
 
     async def on_timeout(self):
         for item in self.children:
@@ -208,17 +214,19 @@ class CardCog(commands.Cog):
         files_to_send = []
 
         is_pre_trained = is_pre_trained_card(selected_card)
-        initial_trained = is_pre_trained
+        initial_trained = supports_trained_art(selected_card) or is_pre_trained
 
         # Check cache / download card image
         card_img_path = await get_card_image_path(
             selected_card["assetbundleName"], is_trained=initial_trained
         )
+        actual_trained = is_trained_image_path(card_img_path, initial_trained)
         if card_img_path:
-            files_to_send.append(discord.File(card_img_path, filename="card.webp"))
-            image_url = "attachment://card.webp"
+            filename = card_attachment_filename(actual_trained)
+            files_to_send.append(discord.File(card_img_path, filename=filename))
+            image_url = f"attachment://{filename}"
         else:
-            suffix = "card_after_training.png" if initial_trained else "card_normal.png"
+            suffix = "card_after_training.png" if actual_trained else "card_normal.png"
             image_url = f"{base_url}/{suffix}"
 
         author_icon_url = None
@@ -247,7 +255,7 @@ class CardCog(commands.Cog):
         embed.set_footer(text=char_info.get("fullUnit", "Unknown Unit"), icon_url=footer_icon_url)
         embed.timestamp = interaction.created_at
 
-        view = CardView(selected_card, char_info, base_url)
+        view = CardView(selected_card, char_info, base_url, initial_trained=actual_trained)
         msg = await interaction.followup.send(embed=embed, files=files_to_send, view=view)
         view.message = msg
 

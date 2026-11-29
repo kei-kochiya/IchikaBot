@@ -85,6 +85,7 @@ IchikaBot uses **Slash Commands (`/`)**. Run `/help` or `/help <category>` in Di
 | `/birthday countdown [name]` | Countdown to a birthday with card art |
 | `/cotd status` | Check server Card of the Day settings |
 | `/mercari <link or ID>` | Look up a Mercari Japan listing with VND estimate |
+| `/mercarirate [rate] [fee]` | Set your own JPY exchange rate and proxy fee (VND / % / JPY) |
 | `/gasprice` | Today's PVOIL fuel prices |
 
 > **Server admin commands:** `/birthday channel`, `/birthday disable`, `/cotd channel`, `/cotd interval`, `/cotd now`, and `/cotd disable` require **Manage Server**. `/update_data` requires **Administrator**.

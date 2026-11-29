@@ -75,6 +75,7 @@ COMMAND_CATEGORIES = {
         "description": "Tra cứu giá Mercari JP",
         "commands": [
             ("/mercari <url_or_id>", "Tra cứu sản phẩm theo link hoặc ID"),
+            ("/mercarirate [rate] [fee]", "Xem hoặc cài tỉ giá Yên & công mua hộ riêng"),
         ],
     },
     "PJSK & B30": {

@@ -3,8 +3,30 @@
 import asyncio
 import contextlib
 import random
+from pathlib import Path
 
 import discord
+
+_CARD_ATTACHMENT_NAMES = frozenset(
+    {"card.png", "card.webp", "card_normal.webp", "card_trained.webp"}
+)
+
+
+def card_attachment_filename(is_trained: bool) -> str:
+    """Return distinct attachment names per variant so Discord never serves a stale cached image."""
+    return "card_trained.webp" if is_trained else "card_normal.webp"
+
+
+def is_trained_image_path(path: str | None, fallback: bool) -> bool:
+    """Infer whether a cached card path is trained art (reflects CDN fallback if one occurred)."""
+    if not path:
+        return fallback
+    stem = Path(path).stem
+    if stem.endswith("_after_training"):
+        return True
+    if stem.endswith("_normal"):
+        return False
+    return fallback
 
 
 def get_card_image_url(asset_bundle: str, trained: bool = False) -> str:
@@ -66,13 +88,15 @@ async def update_card_attachment_message(
     keep_attachments = [
         att
         for att in (interaction.message.attachments if interaction.message else [])
-        if att.filename not in ("card.png", "card.webp")
+        if att.filename not in _CARD_ATTACHMENT_NAMES
     ]
 
     try:
         if img_path:
-            file = discord.File(img_path, filename="card.webp")
-            embed = build_embed("attachment://card.webp")
+            actual_trained = is_trained_image_path(img_path, is_trained)
+            filename = card_attachment_filename(actual_trained)
+            file = discord.File(img_path, filename=filename)
+            embed = build_embed(f"attachment://{filename}")
             target_attachments = [*keep_attachments, file]
         else:
             embed = build_embed(fallback_url)
@@ -115,13 +139,23 @@ class CardToggleView(discord.ui.View):
         if self.supports_trained:
             self.toggle_btn = discord.ui.Button(
                 label="Untrained" if self.is_trained else "Trained",
-                style=discord.ButtonStyle.primary,
-                custom_id="card_toggle",
+                style=(
+                    discord.ButtonStyle.secondary
+                    if self.is_trained
+                    else discord.ButtonStyle.primary
+                ),
+                custom_id=f"card_toggle_{card.get('id', 'unknown')}",
             )
             self.toggle_btn.callback = self.toggle_callback
             self.add_item(self.toggle_btn)
         else:
             self.stop()
+
+    def _sync_button(self) -> None:
+        self.toggle_btn.label = "Untrained" if self.is_trained else "Trained"
+        self.toggle_btn.style = (
+            discord.ButtonStyle.secondary if self.is_trained else discord.ButtonStyle.primary
+        )
 
     def get_current_image_url(self) -> str:
         """Get the current image URL based on trained state."""
@@ -136,17 +170,18 @@ class CardToggleView(discord.ui.View):
 
         async with self._lock:
             self.is_trained = not self.is_trained
-            self.toggle_btn.label = "Untrained" if self.is_trained else "Trained"
+            self._sync_button()
 
-            embed = (
+            base_embed = (
                 interaction.message.embeds[0]
                 if interaction.message and interaction.message.embeds
                 else self.embed
             )
 
             def build_embed(url: str) -> discord.Embed:
-                embed.set_image(url=url)
-                return embed
+                updated = base_embed.copy()
+                updated.set_image(url=url)
+                return updated
 
             ok = await update_card_attachment_message(
                 interaction=interaction,
@@ -159,7 +194,7 @@ class CardToggleView(discord.ui.View):
             )
             if not ok:
                 self.is_trained = not self.is_trained
-                self.toggle_btn.label = "Untrained" if self.is_trained else "Trained"
+                self._sync_button()
 
     async def on_timeout(self):
         for item in self.children:

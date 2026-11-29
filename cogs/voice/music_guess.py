@@ -180,7 +180,12 @@ class MusicGuess(commands.Cog):
             return
         game["ended"] = True
         try:
-            await channel.send(f"Hết giờ! Đáp án là **{game['display_answer']}**")
+            embed = discord.Embed(
+                title="Hết giờ rồi!",
+                description=f"Đáp án: **{game['display_answer']}**",
+                color=0xE74C3C,
+            )
+            await channel.send(embed=embed)
         except discord.HTTPException as e:
             logger.warning("Music: Could not announce timeout in %s: %s", channel_id, e)
         finally:
@@ -482,9 +487,13 @@ class MusicGuess(commands.Cog):
                 game["timer_task"].cancel()
 
             react_in_background(message, CORRECT_EMOJI)
-            reveal = MusicQuizDB.build_reveal(game["info"])
+            embed = discord.Embed(
+                title=f"Đúng rồi! Xin chúc mừng {message.author.display_name}",
+                description=f"Đáp án: **{game['display_answer']}**",
+                color=0x2ECC71,
+            )
             try:
-                await message.reply(f"Chính xác! {message.author.mention} giỏi quá!\n{reveal}")
+                await message.reply(embed=embed)
             except discord.HTTPException as e:
                 logger.warning("Music: Could not announce winner in %s: %s", channel_id, e)
             finally:

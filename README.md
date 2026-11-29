@@ -85,6 +85,7 @@ Bot dùng **Slash Commands (`/`)**. Gõ `/help` hoặc `/help <danh mục>` tron
 | `/birthday countdown [name]` | Đếm ngược ngày sinh nhật kèm ảnh thẻ |
 | `/cotd status` | Xem trạng thái Card of the Day của server |
 | `/mercari <link hoặc ID>` | Tra cứu sản phẩm Mercari Nhật kèm ước tính giá VND |
+| `/mercarirate [rate] [fee]` | Cài tỉ giá Yên và công mua hộ (VND / % / JPY) riêng cho bạn |
 | `/gasprice` | Xem giá xăng dầu PVOIL hôm nay |
 
 > **Lệnh quản trị server:** `/birthday channel`, `/birthday disable`, `/cotd channel`, `/cotd interval`, `/cotd now`, `/cotd disable` yêu cầu quyền **Manage Server**. `/update_data` yêu cầu quyền **Administrator**.
