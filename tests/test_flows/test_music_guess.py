@@ -104,9 +104,7 @@ async def test_concurrent_winners_and_error_resilience(mock_bot, monkeypatch):
         await asyncio.sleep(0)
     assert m1.reply.call_count + m2.reply.call_count == 1
     win_call = m1.reply.call_args if m1.reply.called else m2.reply.call_args
-    win_embed = win_call.kwargs["embed"]
-    assert "Đúng rồi! Xin chúc mừng" in win_embed.title
-    assert "needLe" in win_embed.description
+    assert "Chính xác!" in win_call.args[0] and "needLe" in win_call.args[0]
     cleanup.assert_called_once_with(55)
 
     # Reply failure on win still frees channel

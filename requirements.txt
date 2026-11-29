@@ -10,7 +10,9 @@ aiosqlite>=0.22.1,<1.0.0
 Pillow>=13.0.0,<14.0.0
 pydub>=0.25.1,<1.0.0
 PyNaCl>=1.6.2,<2.0.0
-davey>=0.1.6,<1.0.0
+# davey 0.2.0 requires execute_transition(), which discord.py 2.7.1 does not call
+# (causes green speaking ring with silent audio; see Rapptz/discord.py#10549).
+davey>=0.1.6,<0.2.0
 
 # Environment & Data Management
 python-dotenv>=1.2.3,<2.0.0
