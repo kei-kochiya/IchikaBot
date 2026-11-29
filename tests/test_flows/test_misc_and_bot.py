@@ -115,7 +115,6 @@ async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_inter
         == "2JXEJvn8QLxnZwwEJZ4RfK"
     )
     assert _compute_vnd_price(1000, 999999999999) == 192_000
-    assert _compute_vnd_price(1000, 304351602637012992) == 190_000
 
     # Local GraphQL server for Mercari Shops
     async def graphql_handler(request):
@@ -147,15 +146,15 @@ async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_inter
         cog = MercariCog(mock_bot)
         cog._scraper = scraper
 
-        # /mercari with Shops URL (preferred rate user) — never initializes C2C client
-        inter = make_interaction(user_id=304351602637012992)
+        # /mercari with Shops URL — never initializes C2C client
+        inter = make_interaction(user_id=10001)
         await cog.slash_mercari.callback(
             cog, inter, link="https://jp.mercari.com/shops/product/shop123"
         )
         embed = inter.last_reply["embed"]
         assert embed.title == "Miku Nendoroid"
         assert embed.color == discord.Color.red()
-        assert embed.fields[1].value == "1,810,000 VND"
+        assert embed.fields[1].value == "1,830,000 VND"
         assert "Mercari Shops" in embed.footer.text
         assert scraper._c2c_client is None  # Shops-only lookup never touched mercapi!
 

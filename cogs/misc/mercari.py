@@ -21,17 +21,8 @@ logger = logging.getLogger(__name__)
 
 PRICING_SETTING = "mercari_pricing"
 
-# Default rates for users who have not configured /mercarirate:
-# preferred users get JPY × 180 + 10 000 VND; everyone else gets JPY × 182 + 10 000 VND.
-_PREFERRED_RATE_USERS: frozenset[int] = frozenset(
-    {
-        304351602637012992,
-        602357018782597120,
-        458547599947857920,
-    }
-)
+# Default pricing for users who have not configured /mercarirate (JPY × 182 + 10 000 VND).
 DEFAULT_RATE = 182.0
-PREFERRED_RATE = 180.0
 DEFAULT_FEE_VND = 10_000
 
 
@@ -96,10 +87,9 @@ class MercariPricing:
         return cls(rate=rate, fee_vnd=fee_vnd, fee_percent=fee_percent, fee_jpy=fee_jpy)
 
 
-def default_pricing_for(user_id: int) -> MercariPricing:
-    """Return the built-in default pricing for *user_id*."""
-    rate = PREFERRED_RATE if user_id in _PREFERRED_RATE_USERS else DEFAULT_RATE
-    return MercariPricing(rate=rate, fee_vnd=DEFAULT_FEE_VND)
+def default_pricing_for(_user_id: int | None = None) -> MercariPricing:
+    """Return the built-in default pricing."""
+    return MercariPricing(rate=DEFAULT_RATE, fee_vnd=DEFAULT_FEE_VND)
 
 
 async def get_user_pricing(user_id: int) -> tuple[MercariPricing, bool]:
