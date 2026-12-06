@@ -3,7 +3,7 @@
 # IchikaBot
 
 **Discord bot tiếng Việt cho *Project Sekai: Colorful Stage!***<br/>
-Tra cứu dữ liệu game · Giả lập Gacha · 4 Minigame đoán bài & chart · Liên kết PJSK & Best 30
+Tra cứu dữ liệu game · Giả lập Gacha · 4 Minigame đoán bài & chart · Tiện ích & Tự động hóa
 
 [![Mời bot vào Discord](https://img.shields.io/badge/Discord-Mời_IchikaBot-33AAEE?style=for-the-badge&logo=discord&logoColor=white)](https://discord.com/oauth2/authorize?client_id=1416351312039383051&permissions=2150746176&integration_type=0&scope=bot%20applications.commands)
 [![CI](https://img.shields.io/github/actions/workflow/status/kei-kochiya/IchikaBot/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/kei-kochiya/IchikaBot/actions)
@@ -22,7 +22,6 @@ Tra cứu dữ liệu game · Giả lập Gacha · 4 Minigame đoán bài & char
 | **Tra cứu** | Card (untrained / trained), thông tin nhân vật, bài hát (độ khó, số nốt, tác giả), sự kiện từ Sekai-World. |
 | **Giả lập Gacha** | Quay 1 hoặc 10 lượt (`6%` 4★ · `15%` 3★ · `79%` 2★; lượt 10 đảm bảo ≥ 3★; bảo hiểm 4★ ở mốc 50 pity). |
 | **4 Minigame đoán đáp án** | Gõ <kbd>-g &lt;đáp án&gt;</kbd> để đoán nhân vật qua thẻ (`/guess`), đoán bài qua ảnh bìa (`/jacketguess`), đoán bài qua đoạn chart **Master / Append** (`/chartguess`), hoặc đoán nhạc 20s trong voice (`/songguess`). |
-| **Tài khoản PJSK & B30** | Liên kết EN/JP qua Bio (`/pjsk link`), đồng bộ FC/AP bằng Transfer ID (`/pjsk sync`, khôi phục với `/pjsk recover`), render ảnh Best 30 `pjskb30` (`/b30`). |
 | **Tự động hóa & Tiện ích** | Chúc mừng sinh nhật nhân vật lúc `00:00 JST`, Card of the Day định kỳ `0.5–24h`, tra cứu Mercari Nhật (quy đổi VND) và giá xăng dầu PVOIL. |
 
 ---
@@ -59,20 +58,6 @@ Bot dùng **Slash Commands (`/`)**. Gõ `/help` hoặc `/help <danh mục>` tron
 | `/jacketguess [mode]` | Đoán tên bài hát qua ảnh bìa jacket bị cắt / hiệu ứng |
 | `/chartguess [difficulty] [mode]` | Đoán tên bài hát qua đoạn chart `master` hoặc `append` |
 | `/songguess [mode] [pool]` | Đoán nhạc 20s trong kênh voice (Commission hoặc Tất cả; có chế độ hiệu ứng) |
-
-</details>
-
-<details>
-<summary><strong>Tài khoản &amp; Best 30</strong></summary>
-
-| Lệnh | Chức năng |
-|---|---|
-| `/pjsk link [region]` | Liên kết tài khoản PJSK (EN/JP) bằng mã xác minh trong Bio |
-| `/pjsk profile [region] [user]` | Xem hồ sơ PJSK đã liên kết |
-| `/pjsk sync [region]` | Đồng bộ FC/AP qua Transfer ID trong DM và nhận ngay Transfer ID mới |
-| `/pjsk recover [region]` | Cấp lại Transfer ID nếu quá trình sync bị gián đoạn |
-| `/pjsk unlink [region]` | Hủy liên kết và xóa dữ liệu đã lưu |
-| `/b30 [region] [user]` | Render ảnh bảng xếp hạng Best 30 (hoặc `/pjsk b30`) |
 
 </details>
 
@@ -121,11 +106,6 @@ Slash commands tự đồng bộ khi khởi động (chủ bot có thể ép đ�
 |---|---|---|
 | `DISCORD_TOKEN` | Có | Token của Discord bot |
 | `LOG_LEVEL` | Không | `DEBUG`, `INFO` (mặc định), `WARNING`, `ERROR` |
-| `PJSK_EN_INHERIT_TOKEN` | Không | JWT secret ký `x-inherit-id-verify-token` cho `/pjsk sync` server EN |
-| `PJSK_JP_INHERIT_TOKEN` | Không | JWT secret ký `x-inherit-id-verify-token` cho `/pjsk sync` server JP |
-
-> [!IMPORTANT]
-> Hai JWT secret (`PJSK_EN_INHERIT_TOKEN`, `PJSK_JP_INHERIT_TOKEN`) **không có sẵn trong repository**. Nếu muốn bật `/pjsk sync` khi tự host, bạn phải **tự tìm và cấu hình** trong `.env`. Khi chưa cấu hình, toàn bộ các tính năng khác, gồm cả `/pjsk link` và `/pjsk profile`, vẫn chạy bình thường.
 
 <details>
 <summary><strong>Thư mục dữ liệu cục bộ &amp; chuyển máy chủ</strong></summary>
@@ -135,8 +115,8 @@ Slash commands tự đồng bộ khi khởi động (chủ bot có thể ép đ�
 | `gameData/static/` | Nhân vật, biệt danh, `song.xlsx` | Có sẵn trong repo (`git pull` để cập nhật) |
 | `gameData/JP_data/`, `EN_data/` | Dữ liệu thẻ, bài hát, sự kiện | Tự tải ở lần chạy đầu, kiểm tra mỗi 6 giờ |
 | `music/` | Audio cho `/songguess`, đặt tên theo ID (`54.mp3`) | Không có trong repo — tự bổ sung |
-| `ichika.db` | SQLite lưu pity, cài đặt server, dữ liệu PJSK/B30 | Tự tạo khi chạy |
-| `.assetcache/` | Cache ảnh thẻ, jacket, chart và hằng số B30 | Tự tạo lại khi cần; xóa an toàn |
+| `ichika.db` | SQLite lưu pity, cài đặt server và người dùng | Tự tạo khi chạy |
+| `.assetcache/` | Cache ảnh thẻ, jacket và chart | Tự tạo lại khi cần; xóa an toàn |
 
 **Chuyển sang máy chủ mới:** tắt bot rồi chép `.env`, `music/` và `ichika.db` (chép thêm `gameData/JP_data`, `gameData/EN_data` và `gameData/updaterState.json` để bỏ qua bước tải dữ liệu lần đầu).
 

@@ -53,7 +53,7 @@ def test_startup_keeps_heavy_optional_modules_unloaded(tmp_path):
             "        await bot.bot.unload_extension(ext)",
             "    await database.close_db()",
             "asyncio.run(run())",
-            "leaked = [m for m in ('openpyxl', 'httpx', 'mercapi', 'cryptography', 'msgpack', 'utils.pjsk.client', 'utils.pjsk.crypto', 'utils.pjsk.b30_render') if m in sys.modules]",
+            "leaked = [m for m in ('openpyxl', 'httpx', 'mercapi') if m in sys.modules]",
             "assert not leaked, f'Heavy modules loaded at startup: {leaked}'",
         ]
     )

@@ -1,4 +1,4 @@
-"""Async SQLite persistence layer for IchikaBot (pity, guild/user settings, and PJSK/B30 data).
+"""Async SQLite persistence layer for IchikaBot (pity and guild/user settings).
 
 Shares one long-lived WAL connection; all writes serialize through `_write_tx()` with atomic
 commit/rollback. Legacy JSON files are imported once on first `init_db()`.
@@ -41,42 +41,6 @@ async def _create_tables(conn: aiosqlite.Connection) -> None:
             setting  TEXT    NOT NULL,
             value    TEXT    NOT NULL,
             PRIMARY KEY (user_id, setting)
-        );
-
-        CREATE TABLE IF NOT EXISTS pjsk_links (
-            discord_id   INTEGER NOT NULL,
-            region       TEXT    NOT NULL,
-            pjsk_user_id INTEGER NOT NULL,
-            pjsk_name    TEXT    NOT NULL DEFAULT '',
-            linked_at    REAL    NOT NULL,
-            synced_at    REAL    NOT NULL DEFAULT 0,
-            PRIMARY KEY (discord_id, region),
-            UNIQUE (region, pjsk_user_id)
-        );
-
-        CREATE TABLE IF NOT EXISTS pjsk_clears (
-            discord_id  INTEGER NOT NULL,
-            region      TEXT    NOT NULL,
-            music_id    INTEGER NOT NULL,
-            difficulty  TEXT    NOT NULL,
-            clear_state TEXT    NOT NULL,
-            PRIMARY KEY (discord_id, region, music_id, difficulty)
-        );
-
-        CREATE TABLE IF NOT EXISTS pjsk_recovery (
-            discord_id   INTEGER NOT NULL,
-            region       TEXT    NOT NULL,
-            pjsk_user_id INTEGER NOT NULL,
-            credential   TEXT    NOT NULL,
-            created_at   REAL    NOT NULL,
-            PRIMARY KEY (discord_id, region)
-        );
-
-        CREATE TABLE IF NOT EXISTS pjsk_bot_accounts (
-            region     TEXT    PRIMARY KEY,
-            user_id    INTEGER NOT NULL,
-            credential TEXT    NOT NULL,
-            updated_at REAL    NOT NULL
         );
     """)
     await conn.commit()
@@ -169,8 +133,6 @@ _conn_path: Path | None = None
 _conn_lock = asyncio.Lock()
 _write_lock = asyncio.Lock()
 
-PJSK_RECOVERY_TTL_SECONDS = 72 * 3600  # auto-prune orphaned recovery credentials after 72h
-
 
 async def _connect() -> aiosqlite.Connection:
     pending = aiosqlite.connect(DB_FILE)
@@ -237,16 +199,11 @@ async def _write_tx() -> AsyncIterator[aiosqlite.Connection]:
 
 
 async def init_db() -> None:
-    """Create tables, run one-time JSON migration, and prune stale recovery rows."""
-    import time
-
+    """Create tables and run one-time JSON migration."""
     async with _write_lock:
         conn = await _get_conn()
         await _create_tables(conn)
         await _migrate_json(conn)
-        cutoff = time.time() - PJSK_RECOVERY_TTL_SECONDS
-        await conn.execute("DELETE FROM pjsk_recovery WHERE created_at < ?", (cutoff,))
-        await conn.commit()
     logger.info("DB: initialised at %s", DB_FILE)
 
 
@@ -389,231 +346,3 @@ async def delete_user_setting(user_id: int, setting: str) -> None:
             "DELETE FROM user_settings WHERE user_id=? AND setting=?",
             (user_id, setting),
         )
-
-
-# ── Public API — PJSK account linking, clears & transfer recovery ──────────────
-
-
-async def get_pjsk_link(discord_id: int, region: str) -> dict | None:
-    """Return the linked PJSK account row for (discord_id, region), or None."""
-    conn = await _get_conn()
-    async with conn.execute(
-        "SELECT discord_id, region, pjsk_user_id, pjsk_name, linked_at, synced_at "
-        "FROM pjsk_links WHERE discord_id=? AND region=?",
-        (discord_id, region.lower()),
-    ) as cur:
-        row = await cur.fetchone()
-        return dict(row) if row else None
-
-
-async def get_pjsk_link_by_game_id(region: str, pjsk_user_id: int) -> dict | None:
-    """Return the link row owning *pjsk_user_id* on *region*, or None."""
-    conn = await _get_conn()
-    async with conn.execute(
-        "SELECT discord_id, region, pjsk_user_id, pjsk_name, linked_at, synced_at "
-        "FROM pjsk_links WHERE region=? AND pjsk_user_id=?",
-        (region.lower(), pjsk_user_id),
-    ) as cur:
-        row = await cur.fetchone()
-        return dict(row) if row else None
-
-
-async def set_pjsk_link(
-    discord_id: int,
-    region: str,
-    pjsk_user_id: int,
-    pjsk_name: str,
-    linked_at: float,
-) -> None:
-    """Link or update a user's PJSK account for *region*.
-
-    If the user re-links to a different PJSK user ID, stale clears and synced_at are wiped.
-    """
-    reg = region.lower()
-    safe_name = " ".join((pjsk_name or "").split())[:32]
-    async with _write_tx() as conn:
-        async with conn.execute(
-            "SELECT pjsk_user_id FROM pjsk_links WHERE discord_id=? AND region=?",
-            (discord_id, reg),
-        ) as cur:
-            prev = await cur.fetchone()
-
-        changed_account = prev is None or int(prev["pjsk_user_id"]) != int(pjsk_user_id)
-        if changed_account:
-            await conn.execute(
-                "DELETE FROM pjsk_clears WHERE discord_id=? AND region=?",
-                (discord_id, reg),
-            )
-        await conn.execute(
-            "INSERT INTO pjsk_links (discord_id, region, pjsk_user_id, pjsk_name, linked_at, synced_at) "
-            "VALUES (?, ?, ?, ?, ?, 0) "
-            "ON CONFLICT(discord_id, region) DO UPDATE SET "
-            "pjsk_user_id=excluded.pjsk_user_id, pjsk_name=excluded.pjsk_name, "
-            "linked_at=excluded.linked_at, "
-            "synced_at=CASE WHEN pjsk_links.pjsk_user_id != excluded.pjsk_user_id "
-            "THEN 0 ELSE pjsk_links.synced_at END",
-            (discord_id, reg, pjsk_user_id, safe_name, linked_at),
-        )
-
-
-async def delete_pjsk_link(discord_id: int, region: str) -> bool:
-    """Unlink a user's PJSK account and wipe their saved clears & recovery credentials."""
-    reg = region.lower()
-    async with _write_tx() as conn:
-        cur = await conn.execute(
-            "DELETE FROM pjsk_links WHERE discord_id=? AND region=?",
-            (discord_id, reg),
-        )
-        await conn.execute(
-            "DELETE FROM pjsk_clears WHERE discord_id=? AND region=?",
-            (discord_id, reg),
-        )
-        await conn.execute(
-            "DELETE FROM pjsk_recovery WHERE discord_id=? AND region=?",
-            (discord_id, reg),
-        )
-        return cur.rowcount > 0
-
-
-async def replace_pjsk_clears(
-    discord_id: int,
-    region: str,
-    clears: dict[tuple[int, str], str],
-    *,
-    pjsk_name: str | None = None,
-    synced_at: float = 0.0,
-    expected_pjsk_user_id: int | None = None,
-) -> bool:
-    """Atomically replace a user's saved PJSK music clear states for *region*.
-
-    When *expected_pjsk_user_id* is provided, verifies the link row still exists and
-    matches that game ID before writing (preventing cross-account corruption if the user
-    unlinked or re-linked while a sync/import was in flight). Returns True if saved.
-    """
-    reg = region.lower()
-    safe_name = " ".join(pjsk_name.split())[:32] if pjsk_name is not None else None
-    async with _write_tx() as conn:
-        if expected_pjsk_user_id is not None:
-            async with conn.execute(
-                "SELECT pjsk_user_id FROM pjsk_links WHERE discord_id=? AND region=?",
-                (discord_id, reg),
-            ) as cur:
-                row = await cur.fetchone()
-            if row is None or int(row["pjsk_user_id"]) != int(expected_pjsk_user_id):
-                return False
-
-        await conn.execute(
-            "DELETE FROM pjsk_clears WHERE discord_id=? AND region=?",
-            (discord_id, reg),
-        )
-        if clears:
-            await conn.executemany(
-                "INSERT INTO pjsk_clears (discord_id, region, music_id, difficulty, clear_state) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (
-                    (discord_id, reg, int(mid), diff.lower(), state.lower())
-                    for (mid, diff), state in clears.items()
-                ),
-            )
-        if safe_name is not None:
-            await conn.execute(
-                "UPDATE pjsk_links SET pjsk_name=?, synced_at=? WHERE discord_id=? AND region=?",
-                (safe_name, synced_at, discord_id, reg),
-            )
-        elif synced_at:
-            await conn.execute(
-                "UPDATE pjsk_links SET synced_at=? WHERE discord_id=? AND region=?",
-                (synced_at, discord_id, reg),
-            )
-        return True
-
-
-async def get_pjsk_clears(discord_id: int, region: str) -> dict[tuple[int, str], str]:
-    """Return {(music_id, difficulty): clear_state} saved for (discord_id, region)."""
-    conn = await _get_conn()
-    async with conn.execute(
-        "SELECT music_id, difficulty, clear_state FROM pjsk_clears WHERE discord_id=? AND region=?",
-        (discord_id, region.lower()),
-    ) as cur:
-        rows = await cur.fetchall()
-    return {(int(r["music_id"]), str(r["difficulty"])): str(r["clear_state"]) for r in rows}
-
-
-async def save_pjsk_recovery(
-    discord_id: int, region: str, pjsk_user_id: int, credential: str, created_at: float
-) -> None:
-    """Temporarily persist an in-flight transfer credential until the new Transfer ID is sent."""
-    import time
-
-    cutoff = time.time() - PJSK_RECOVERY_TTL_SECONDS
-    async with _write_tx() as conn:
-        await conn.execute("DELETE FROM pjsk_recovery WHERE created_at < ?", (cutoff,))
-        await conn.execute(
-            "INSERT INTO pjsk_recovery (discord_id, region, pjsk_user_id, credential, created_at) "
-            "VALUES (?, ?, ?, ?, ?) "
-            "ON CONFLICT(discord_id, region) DO UPDATE SET "
-            "pjsk_user_id=excluded.pjsk_user_id, credential=excluded.credential, "
-            "created_at=excluded.created_at",
-            (discord_id, region.lower(), pjsk_user_id, credential, created_at),
-        )
-
-
-async def get_pjsk_recovery(discord_id: int, region: str) -> dict | None:
-    """Fetch a non-expired crash-recovery credential for (discord_id, region), if any."""
-    import time
-
-    conn = await _get_conn()
-    async with conn.execute(
-        "SELECT discord_id, region, pjsk_user_id, credential, created_at "
-        "FROM pjsk_recovery WHERE discord_id=? AND region=?",
-        (discord_id, region.lower()),
-    ) as cur:
-        row = await cur.fetchone()
-        if not row:
-            return None
-        if (time.time() - float(row["created_at"])) > PJSK_RECOVERY_TTL_SECONDS:
-            return None
-        return dict(row)
-
-
-async def delete_pjsk_recovery(discord_id: int, region: str) -> None:
-    """Wipe a temporary crash-recovery credential once the new Transfer ID is delivered."""
-    async with _write_tx() as conn:
-        await conn.execute(
-            "DELETE FROM pjsk_recovery WHERE discord_id=? AND region=?",
-            (discord_id, region.lower()),
-        )
-
-
-async def get_pjsk_bot_account(region: str) -> dict | None:
-    """Return the bot's persisted anonymous PJSK account for *region*, or None."""
-    conn = await _get_conn()
-    async with conn.execute(
-        "SELECT region, user_id, credential, updated_at FROM pjsk_bot_accounts WHERE region=?",
-        (region.lower(),),
-    ) as cur:
-        row = await cur.fetchone()
-        return dict(row) if row else None
-
-
-async def set_pjsk_bot_account(
-    region: str, user_id: int, credential: str, updated_at: float | None = None
-) -> None:
-    """Persist the bot's anonymous PJSK account credential for *region*."""
-    import time
-
-    ts = time.time() if updated_at is None else updated_at
-    async with _write_tx() as conn:
-        await conn.execute(
-            "INSERT INTO pjsk_bot_accounts (region, user_id, credential, updated_at) "
-            "VALUES (?, ?, ?, ?) "
-            "ON CONFLICT(region) DO UPDATE SET "
-            "user_id=excluded.user_id, credential=excluded.credential, updated_at=excluded.updated_at",
-            (region.lower(), user_id, credential, ts),
-        )
-
-
-async def delete_pjsk_bot_account(region: str) -> None:
-    """Delete a stale anonymous bot account so the client can register a fresh one."""
-    async with _write_tx() as conn:
-        await conn.execute("DELETE FROM pjsk_bot_accounts WHERE region=?", (region.lower(),))
