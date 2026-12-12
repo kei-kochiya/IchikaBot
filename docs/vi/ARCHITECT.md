@@ -21,7 +21,7 @@ Thư mục `utils/` là xương sống của bot. Các Cog nên gọi lại các
 - **`card_data.py`**: Singleton (`card_data`) đọc và lưu cache toàn bộ dữ liệu thẻ (`cards.json`) trong bộ nhớ với bảng tra cứu `O(1)` và tiêu đề EN/JP.
 - **`event_data.py`**: Singleton (`event_data`) quản lý dữ liệu sự kiện JP/EN (`events.json`), sự kiện đang diễn ra/đã qua và lịch banner.
 - **`song_data.py`**: Singleton (`song_data`) quản lý danh sách bài hát (`musics.json`) và độ khó chart (`musicDifficulties.json`).
-- **`music_quiz_db.py`**: Lớp cơ sở dữ liệu (`MusicQuizDB`) cho file `song.xlsx` dùng trong minigame đoán nhạc, kèm hàm chuẩn hóa câu trả lời `normalize()` dùng chung cho các trò chơi `-g`. Kết quả đọc Excel được cache sang JSON (`.assetcache/song_db_cache.json`, theo kích thước và `mtime` của file), nhờ vậy thư viện `openpyxl` (~16 MB RAM) chỉ được import khi `song.xlsx` thực sự thay đổi.
+- **`music_quiz_db.py`**: Lớp cơ sở dữ liệu (`MusicQuizDB`) cho file `song.csv` (UTF-8 BOM, có thể mở/sửa trực tiếp bằng Excel) dùng trong minigame đoán nhạc, kèm hàm chuẩn hóa câu trả lời `normalize()` dùng chung cho các trò chơi `-g`. Đọc trực tiếp bằng module chuẩn `csv` (không cần thư viện Excel ngoài).
 - **Được sử dụng bởi**: Hầu hết các cog game và tra cứu (`birthday.py`, `cardguess.py`, `jacketguess.py`, `chartguess.py`, `profile.py`, `card.py`, `events.py`, `songs.py`).
 
 ### `utils/core/` (Hệ thống cốt lõi)

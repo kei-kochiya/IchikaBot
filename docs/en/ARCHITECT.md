@@ -21,7 +21,7 @@ The `utils/` directory acts as the backbone of the bot. Cogs should rely on thes
 - **`card_data.py`**: Singleton (`card_data`) that parses and caches all card data (`cards.json`) in memory with O(1) lookups and prefix tables.
 - **`event_data.py`**: Singleton (`event_data`) that manages JP/EN event data (`events.json`), active/past events, and banner schedules.
 - **`song_data.py`**: Singleton (`song_data`) managing music tracks (`musics.json`) and chart master difficulties (`musicDifficulties.json`).
-- **`music_quiz_db.py`**: Database class (`MusicQuizDB`) for `song.xlsx` used in the music guessing minigame, plus the guess `normalize()` shared across `-g` games. The parsed sheet is cached as JSON (`.assetcache/song_db_cache.json`, keyed by the file's size and mtime), so `openpyxl` (~16 MB RAM) is only imported when `song.xlsx` changes.
+- **`music_quiz_db.py`**: Database class (`MusicQuizDB`) for `song.csv` (UTF-8 BOM, editable directly in Excel) used in the music guessing minigame, plus the guess `normalize()` shared across `-g` games. Parsed directly with stdlib `csv` (zero external Excel dependencies).
 - **Depended on by**: Almost all game and info cogs (e.g., `birthday.py`, `cardguess.py`, `jacketguess.py`, `chartguess.py`, `profile.py`, `card.py`, `events.py`, `songs.py`).
 
 ### `utils/core/` (System Core)

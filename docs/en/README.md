@@ -112,7 +112,7 @@ Slash commands sync automatically on startup (the bot owner can force a re-sync 
 
 | Path | Contents | Source |
 |---|---|---|
-| `gameData/static/` | Characters, nicknames, `song.xlsx` | Included in repo (`git pull` to update) |
+| `gameData/static/` | Characters, nicknames, `song.csv` | Included in repo (`git pull` to update) |
 | `gameData/JP_data/`, `EN_data/` | Cards, songs, events | Downloaded on first start, checked every 6 hours |
 | `music/` | Audio files for `/songguess`, named by song ID (`54.mp3`) | Not in repo — add your own |
 | `ichika.db` | SQLite store for pity, server settings, and user preferences | Created on first start |

@@ -1,9 +1,7 @@
-"""Component tests for data pipelines: JSON streaming, singleton loaders, MusicQuizDB cache, romaji."""
+"""Component tests for data pipelines: JSON streaming, singleton loaders, MusicQuizDB CSV, romaji."""
 
 import json
-import sys
 
-import openpyxl
 import pytest
 
 from utils.core.jsonstream import count_json_array, iter_json_array
@@ -150,10 +148,10 @@ def test_card_event_and_song_stream_loaders_prune_and_survive_corrupt_reloads(
     assert (s_mgr.songs_jp, s_mgr.songs_en_meta, s_mgr.difficulties) == before_s
 
 
-# ── MusicQuizDB & openpyxl JSON cache ─────────────────────────────────────────
+# ── MusicQuizDB & song.csv loader ─────────────────────────────────────────────
 
 
-def test_music_quiz_db_normalize_and_parsed_table_cache(tmp_path, monkeypatch):
+def test_music_quiz_db_normalize_and_csv_loading(tmp_path, monkeypatch):
     # Unicode folding + post-normalize 3-char minimum
     assert normalize("Ángel") == "angel"
     assert normalize("ｔｅｌｌ　ｙｏｕｒ　ｗｏｒｌｄ") == "tellyourworld"
@@ -162,39 +160,37 @@ def test_music_quiz_db_normalize_and_parsed_table_cache(tmp_path, monkeypatch):
     assert is_correct_guess("h i b", ["hibana"]) is True
     assert is_correct_guess("Ángel", ["angel"]) is True
 
-    # Real song.xlsx loads commission songs
+    # Real song.csv loads commission songs
     real_db = MusicQuizDB.get_instance()
     assert len(real_db._db) > 500
     assert real_db.is_commission("54.mp3") is True
     assert real_db.is_commission("1.mp3") is False
 
-    # Parsed cache avoids importing openpyxl when workbook is unchanged, invalidates on edit
-    xlsx = tmp_path / "song.xlsx"
-    wb = openpyxl.Workbook()
-    wb.active.append(["index", "jp", "en", "", "", "", "", "romaji", "comm"])
-    wb.active.append(
-        [1, "テルユアワールド", "Tell Your World", "", "", "", "", "Tell Your World", None]
+    # UTF-8 BOM CSV with quoted fields, reload on edit, and missing-file handling
+    csv_path = tmp_path / "song.csv"
+    csv_path.write_text(
+        "index,title_jp,title_en,lyricist,composer,arranger,link,romaji_title,is_comm\n"
+        '1,"テルユアワールド","Tell Your World, Remix",,,,,Tell Your World,FALSE\n'
+        "54,レディステディ,Ready Steady,,,,,Ready Steady,TRUE\n",
+        encoding="utf-8-sig",
     )
-    wb.active.append([54, "レディステディ", "Ready Steady", "", "", "", "", "Ready Steady", 1])
-    wb.save(xlsx)
-    monkeypatch.setattr(music_quiz_db, "SONG_DB_PATH", xlsx)
-    monkeypatch.setattr(music_quiz_db, "SONG_CACHE_PATH", tmp_path / "cache" / "songs.json")
+    monkeypatch.setattr(music_quiz_db, "SONG_DB_PATH", csv_path)
 
     first = MusicQuizDB()
     first.load_db()
-    assert (tmp_path / "cache" / "songs.json").exists()
+    assert first.last_error is None
+    assert first._db["1"]["title_en"] == "Tell Your World, Remix"
+    assert first.get_commission_ids() == {"54"}
 
-    monkeypatch.setitem(sys.modules, "openpyxl", None)
-    second = MusicQuizDB()
-    second.load_db()
-    assert second._db == first._db and second.get_commission_ids() == {"54"}
+    with open(csv_path, "a", encoding="utf-8") as f:
+        f.write("63,ニードル,needLe,,,,,needLe,1\n")
+    first.load_db()
+    assert first.get_commission_ids() == {"54", "63"}
 
-    monkeypatch.delitem(sys.modules, "openpyxl")
-    wb.active.append([63, "ニードル", "needLe", "", "", "", "", "needLe", 1])
-    wb.save(xlsx)
-    third = MusicQuizDB()
-    third.load_db()
-    assert third.get_commission_ids() == {"54", "63"}
+    monkeypatch.setattr(music_quiz_db, "SONG_DB_PATH", tmp_path / "missing.csv")
+    missing = MusicQuizDB()
+    missing.load_db()
+    assert missing.last_error is not None and missing._db == {}
 
 
 # ── Romaji conversion & search normalization ──────────────────────────────────

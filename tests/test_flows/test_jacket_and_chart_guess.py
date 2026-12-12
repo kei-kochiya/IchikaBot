@@ -31,7 +31,7 @@ def test_build_song_answers_combines_multilingual_sources(monkeypatch):
     assert sgm.is_song_guess_correct("teru yua waarudo", targets, raw_jp)
     assert sgm.is_song_guess_correct("てるゆあわーるど", targets, raw_jp)
 
-    # Pure-JP song not in song.xlsx or EN still matches via romaji(pronunciation) and exact kanji
+    # Pure-JP song not in song.csv or EN still matches via romaji(pronunciation) and exact kanji
     display_jp, targets_jp, raw_jp_only = sgm.build_song_answers(
         {"id": 999, "title": "群青讃歌", "pronunciation": "ぐんじょうさんか"}
     )

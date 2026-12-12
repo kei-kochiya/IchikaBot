@@ -112,7 +112,7 @@ Slash commands tự đồng bộ khi khởi động (chủ bot có thể ép đ�
 
 | Đường dẫn | Nội dung | Nguồn |
 |---|---|---|
-| `gameData/static/` | Nhân vật, biệt danh, `song.xlsx` | Có sẵn trong repo (`git pull` để cập nhật) |
+| `gameData/static/` | Nhân vật, biệt danh, `song.csv` | Có sẵn trong repo (`git pull` để cập nhật) |
 | `gameData/JP_data/`, `EN_data/` | Dữ liệu thẻ, bài hát, sự kiện | Tự tải ở lần chạy đầu, kiểm tra mỗi 6 giờ |
 | `music/` | Audio cho `/songguess`, đặt tên theo ID (`54.mp3`) | Không có trong repo — tự bổ sung |
 | `ichika.db` | SQLite lưu pity, cài đặt server và người dùng | Tự tạo khi chạy |

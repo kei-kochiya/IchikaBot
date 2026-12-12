@@ -84,16 +84,13 @@ async def connect_to_voice(
 def format_no_eligible_songs_message(db, song_files: list[str], pool_type: str) -> str:
     """Build a clear Vietnamese diagnostic message when no eligible songs match the DB."""
     if db.last_error:
-        return f"Không đọc được `song.xlsx`: {db.last_error}"
+        return f"Không đọc được `song.csv`: {db.last_error}"
     if len(db._db) == 0:
-        return (
-            "Danh sách bài hát đang trống. "
-            "Vui lòng kiểm tra file `gameData/static/song.xlsx` hoặc cài `openpyxl`."
-        )
+        return "Danh sách bài hát đang trống. Vui lòng kiểm tra file `gameData/static/song.csv`."
     if pool_type == "comm" and len(db.get_commission_ids()) == 0:
         return (
-            "`song.xlsx` chưa đánh dấu bài commission nào. "
-            "Vui lòng `git pull` để nhận file `song.xlsx` mới nhất có đánh dấu commission."
+            "`song.csv` chưa đánh dấu bài commission nào. "
+            "Vui lòng `git pull` để nhận file `song.csv` mới nhất có đánh dấu commission."
         )
     sample_files = ", ".join(song_files[:3])
     pool_desc = "commission" if pool_type == "comm" else "hợp lệ"
