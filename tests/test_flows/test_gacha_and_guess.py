@@ -109,7 +109,7 @@ async def test_gacha_pity_lock_serializes_same_user_and_releases_when_idle(mock_
     monkeypatch.setattr(cog, "update_user_pity", set_pity)
     monkeypatch.setattr(cog, "_simulate_single_pull", lambda pity, guaranteed=False: ({}, pity + 1))
 
-    await asyncio.gather(*(cog.pull_one_card(1) for _ in range(5)), cog.pull_one_card(2))
+    await asyncio.gather(*(cog.pull_cards(1, 1) for _ in range(5)), cog.pull_cards(2, 1))
     assert store == {1: 5, 2: 1}
 
     gc.collect()

@@ -6,11 +6,12 @@ import logging
 import random
 from io import BytesIO
 
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageOps
 
 from utils.core.romaji import to_romaji
 from utils.data.music_quiz_db import MusicQuizDB, is_correct_guess, normalize
 from utils.data.song_data import song_data
+from utils.media.puzzle_effects import apply_hard_effect, encode_jpeg
 
 logger = logging.getLogger(__name__)
 
@@ -111,32 +112,13 @@ def process_jacket_image_sync(local_path: str, mode: str = "normal") -> tuple[By
                     effect_label = "Trắng đen"
                 else:
                     effect_label = "Crop rộng" if effect == "crop_large" else "Crop"
-            elif effect == "pixelate":
-                tiny = img.resize((28, 28), Image.NEAREST)
-                out_img = tiny.resize((w, h), Image.NEAREST)
-                tiny.close()
-                effect_label = "Pixelate"
-            elif effect == "blur":
-                small = img.resize((max(1, w // 4), max(1, h // 4)), Image.BILINEAR)
-                blurred = small.filter(ImageFilter.GaussianBlur(radius=6))
-                small.close()
-                out_img = blurred.resize((w, h), Image.BILINEAR)
-                blurred.close()
-                effect_label = "Blur"
             else:
-                out_img = ImageOps.invert(img)
-                effect_label = "Âm bản"
+                out_img, effect_label = apply_hard_effect(
+                    img, effect, (w, h), pixel_grid=28, blur_radius=6
+                )
 
             try:
-                buf = BytesIO()
-                if out_img.mode not in ("RGB", "L"):
-                    conv = out_img.convert("RGB")
-                    conv.save(buf, format="JPEG", quality=90)
-                    conv.close()
-                else:
-                    out_img.save(buf, format="JPEG", quality=90)
-                buf.seek(0)
-                return buf, effect_label
+                return encode_jpeg(out_img, quality=90), effect_label
             finally:
                 out_img.close()
         finally:
@@ -277,10 +259,7 @@ def crop_chart_image_sync(local_path: str, mode: str = "normal") -> BytesIO | No
                     )
                     cropped.close()
                     cropped = up
-                buf = BytesIO()
-                cropped.save(buf, format="JPEG", quality=92)
-                buf.seek(0)
-                return buf
+                return encode_jpeg(cropped, quality=92)
             finally:
                 cropped.close()
         finally:

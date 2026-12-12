@@ -6,7 +6,6 @@ import hashlib
 import json
 import logging
 import os
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, ClassVar
@@ -31,7 +30,6 @@ class DataSource:
     name: str
     url: str
     local_path: Path
-    transform: Callable[[list | dict], Any] | None = None  # Optional data transform
 
 
 def _validate_json_file(path: Path) -> int:
@@ -172,7 +170,7 @@ class AutoUpdater:
                 return self._finish(source_name, True, "Already up to date")
 
             try:
-                install_result = await asyncio.to_thread(
+                old_count, new_count = await asyncio.to_thread(
                     self._install, source, part_path, state.get("count")
                 )
             except ValueError as e:
@@ -180,17 +178,6 @@ class AutoUpdater:
                 logger.error("AutoUpdater[%s]: %s", source.name, msg)
                 return self._finish(source_name, False, msg)
 
-            if install_result is None:
-                self._get_state()[source_name] = {
-                    **state,
-                    "etag": etag or state.get("etag"),
-                    "sha256": digest,
-                }
-                await asyncio.to_thread(self._save_state)
-                logger.debug("AutoUpdater[%s]: Data is up to date", source.name)
-                return self._finish(source_name, True, "Already up to date")
-
-            old_count, new_count = install_result
             self._get_state()[source_name] = {"etag": etag, "sha256": digest, "count": new_count}
             await asyncio.to_thread(self._save_state)
 
@@ -218,56 +205,20 @@ class AutoUpdater:
 
     def _install(
         self, source: DataSource, part_path: Path, known_old_count: int | None
-    ) -> tuple[int | str, int] | None:
-        """Validate *tmp_path* in a worker thread and atomically replace *local_path* if changed."""
-        if source.transform is not None:
-            # Transforms need the whole structure in memory; none of the built-in sources use one.
-            with open(part_path, encoding="utf-8") as f:
-                new_data = source.transform(json.load(f))
-            if not new_data:
-                raise ValueError("empty dataset")
-            current = None
-            if source.local_path.exists():
-                with open(source.local_path, encoding="utf-8") as f:
-                    current = json.load(f)
-            if not self._needs_update(current, new_data):
-                return None
-            with open(part_path, "w", encoding="utf-8") as f:
-                json.dump(new_data, f, ensure_ascii=False)
-            new_count = len(new_data) if isinstance(new_data, list | dict) else 1
-            old_count = len(current) if isinstance(current, list | dict) else 0
-        else:
-            new_count = _validate_json_file(part_path)
-            if new_count == 0:
-                raise ValueError("empty dataset")
-            old_count = known_old_count
-            if old_count is None:
-                try:
-                    old_count = _validate_json_file(source.local_path)
-                except (OSError, ValueError):
-                    old_count = 0
+    ) -> tuple[int, int]:
+        """Validate *part_path* in a worker thread and atomically replace *local_path*."""
+        new_count = _validate_json_file(part_path)
+        if new_count == 0:
+            raise ValueError("empty dataset")
+        old_count = known_old_count
+        if old_count is None:
+            try:
+                old_count = _validate_json_file(source.local_path)
+            except (OSError, ValueError):
+                old_count = 0
 
         os.replace(part_path, source.local_path)
         return old_count, new_count
-
-    def _needs_update(self, current: Any, new: Any) -> bool:
-        """Determine if data needs updating."""
-        if current is None:
-            return True
-
-        # For lists, compare lengths
-        if isinstance(new, list):
-            if not isinstance(current, list):
-                return True
-            return len(new) != len(current)
-
-        # For dicts, compare key counts
-        if isinstance(new, dict):
-            if not isinstance(current, dict):
-                return True
-            return len(new) != len(current)
-
-        return current != new
 
 
 # Global auto-updater instance
@@ -287,9 +238,7 @@ async def register_all_sources():
         EVENTS_DATA_URL_JP,
         EVENTS_FILE_EN,
         EVENTS_FILE_JP,
-        MUSIC_DIFFICULTIES_FILE_EN,
         MUSIC_DIFFICULTIES_FILE_JP,
-        MUSIC_DIFFICULTIES_URL_EN,
         MUSIC_DIFFICULTIES_URL_JP,
         MUSICS_DATA_URL_EN,
         MUSICS_DATA_URL_JP,
@@ -306,7 +255,6 @@ async def register_all_sources():
         # EN Sources
         DataSource("cards_en", CARD_DATA_URL_EN, CARDS_FILE_EN),
         DataSource("musics_en", MUSICS_DATA_URL_EN, MUSICS_FILE_EN),
-        DataSource("music_difficulties_en", MUSIC_DIFFICULTIES_URL_EN, MUSIC_DIFFICULTIES_FILE_EN),
         DataSource("events_en", EVENTS_DATA_URL_EN, EVENTS_FILE_EN),
     ]
 

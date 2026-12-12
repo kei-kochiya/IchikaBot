@@ -46,7 +46,6 @@ EVENTS_FILE_JP = JP_DATA_PATH / "events.json"
 # EN Data files
 CARDS_FILE_EN = EN_DATA_PATH / "cards.json"
 MUSICS_FILE_EN = EN_DATA_PATH / "musics.json"
-MUSIC_DIFFICULTIES_FILE_EN = EN_DATA_PATH / "musicDifficulties.json"
 EVENTS_FILE_EN = EN_DATA_PATH / "events.json"
 
 PITY_FILE = BASE_DIR / "pityData.json"
@@ -107,7 +106,6 @@ CARD_DATA_URL_EN = (
 MUSICS_DATA_URL_EN = (
     "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-en-diff/main/musics.json"
 )
-MUSIC_DIFFICULTIES_URL_EN = "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-en-diff/main/musicDifficulties.json"
 EVENTS_DATA_URL_EN = (
     "https://raw.githubusercontent.com/Sekai-World/sekai-master-db-en-diff/main/events.json"
 )
@@ -115,15 +113,9 @@ EVENTS_DATA_URL_EN = (
 
 # --- Shared Resources ---
 class SharedResources:
-    """Singleton for shared resources like aiohttp session."""
+    """Shared process-wide resources like the aiohttp ClientSession."""
 
-    _instance = None
     _session: aiohttp.ClientSession | None = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-        return cls._instance
 
     @classmethod
     async def get_session(cls) -> aiohttp.ClientSession:

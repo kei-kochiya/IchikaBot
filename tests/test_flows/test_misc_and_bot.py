@@ -16,7 +16,7 @@ from cogs.misc.gas_price import (
     _is_fresh,
     _load_cache,
 )
-from cogs.misc.mercari import MercariCog, _compute_vnd_price
+from cogs.misc.mercari import MercariCog, default_pricing_for
 from utils.mercari_scraper import AsyncMercariScraper
 from utils.mercari_scraper.shops_client import AsyncShopsClient
 from utils.mercari_scraper.urls import extract_item_info
@@ -114,7 +114,7 @@ async def test_mercari_lookup_shops_via_test_server_and_c2c(mock_bot, make_inter
         extract_item_info("https://jp.mercari.com/shops/product/2JXEJvn8QLxnZwwEJZ4RfK")[0]
         == "2JXEJvn8QLxnZwwEJZ4RfK"
     )
-    assert _compute_vnd_price(1000, 999999999999) == 192_000
+    assert default_pricing_for(999999999999).compute(1000) == 192_000
 
     # Local GraphQL server for Mercari Shops
     async def graphql_handler(request):

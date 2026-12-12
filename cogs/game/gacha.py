@@ -84,13 +84,22 @@ class GachaCog(commands.Cog):
             else:
                 return random.choice(self.cards_2), current_pity
 
-    async def pull_one_card(self, user_id: int, is_guaranteed_slot: bool = False) -> dict:
-        """Pull a single card with pity system."""
+    async def pull_cards(self, user_id: int, amount: int = 1) -> tuple[list[dict], int]:
+        """Atomically execute 1 or 10 pulls under the user's pity lock."""
+        results: list[dict] = []
         async with self._pity_lock(user_id):
             current_pity = await self.get_user_pity(user_id)
-            card, new_pity = self._simulate_single_pull(current_pity, is_guaranteed_slot)
-            await self.update_user_pity(user_id, new_pity)
-        return card
+            if amount == 1:
+                card, final_pity = self._simulate_single_pull(current_pity)
+                results.append(card)
+            else:
+                for _ in range(9):
+                    card, current_pity = self._simulate_single_pull(current_pity)
+                    results.append(card)
+                card, final_pity = self._simulate_single_pull(current_pity, is_guaranteed_slot=True)
+                results.append(card)
+            await self.update_user_pity(user_id, final_pity)
+        return results, final_pity
 
     gacha_group = app_commands.Group(name="gacha", description="Mô phỏng Gacha Project Sekai")
 
@@ -109,28 +118,7 @@ class GachaCog(commands.Cog):
             return
 
         await interaction.response.defer()
-        user_id = interaction.user.id
-
-        results = []
-
-        # Read-modify-write of the pity counter must be atomic per user
-        async with self._pity_lock(user_id):
-            current_pity = await self.get_user_pity(user_id)
-
-            if amount == 1:
-                card, final_pity = self._simulate_single_pull(current_pity)
-                results.append(card)
-            else:
-                for _ in range(9):
-                    card, current_pity = self._simulate_single_pull(current_pity)
-                    results.append(card)
-                card, current_pity = self._simulate_single_pull(
-                    current_pity, is_guaranteed_slot=True
-                )
-                results.append(card)
-                final_pity = current_pity
-
-            await self.update_user_pity(user_id, final_pity)
+        results, final_pity = await self.pull_cards(interaction.user.id, amount)
 
         assets = await get_ui_assets()
         content, image_io, filename = await self._build_result(

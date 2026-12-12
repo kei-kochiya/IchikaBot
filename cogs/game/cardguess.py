@@ -10,7 +10,7 @@ from pathlib import Path
 import discord
 from discord import app_commands
 from discord.ext import commands
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageOps
 
 from config import SONG_GUESS_DURATION
 from utils.core import database
@@ -30,6 +30,7 @@ from utils.game.guess_engine import (
 )
 from utils.media.card_focus import focus_crop_box
 from utils.media.image_helper import get_card_image_path, get_member_cutout_path
+from utils.media.puzzle_effects import apply_hard_effect, encode_jpeg
 
 logger = logging.getLogger(__name__)
 
@@ -103,35 +104,24 @@ def _process_game_image_sync(
                 else:
                     effect_used = "Crop"
             else:
-                tw, th = (
+                target_size = (
                     (MAX_PUZZLE_WIDTH, round(h * MAX_PUZZLE_WIDTH / w))
                     if w > MAX_PUZZLE_WIDTH
                     else (w, h)
                 )
+                game_img, effect_used = apply_hard_effect(
+                    img,
+                    effect,
+                    target_size,
+                    pixel_grid=48,
+                    blur_radius=25 / 4,
+                    reducing_gap=2.0,
+                )
 
-                if effect == "pixelate":
-                    game_img = img.resize((48, 48), Image.NEAREST).resize((tw, th), Image.NEAREST)
-                    effect_used = "Pixelate"
-                elif effect == "blur":
-                    small = img.resize(
-                        (max(1, tw // 4), max(1, th // 4)),
-                        Image.BILINEAR,
-                        reducing_gap=2.0,
-                    ).filter(ImageFilter.GaussianBlur(radius=25 / 4))
-                    game_img = small.resize((tw, th), Image.BILINEAR)
-                    effect_used = "Blur"
-                else:
-                    if (tw, th) != (w, h):
-                        img = img.resize((tw, th), Image.BILINEAR, reducing_gap=2.0)
-                    rgb = img if img.mode == "RGB" else img.convert("RGB")
-                    game_img = ImageOps.invert(rgb)
-                    effect_used = "Âm bản"
-
-            game_io = BytesIO()
-            if game_img.mode not in ("RGB", "L"):
-                game_img = game_img.convert("RGB")
-            game_img.save(game_io, format="JPEG", quality=90)
-            game_io.seek(0)
+            try:
+                game_io = encode_jpeg(game_img, quality=90)
+            finally:
+                game_img.close()
 
         return game_io, local_path, effect_used
     except OSError as e:

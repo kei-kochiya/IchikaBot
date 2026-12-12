@@ -105,11 +105,6 @@ async def get_user_pricing(user_id: int) -> tuple[MercariPricing, bool]:
     return default_pricing_for(user_id), False
 
 
-def _compute_vnd_price(jpy: int, user_id: int, pricing: MercariPricing | None = None) -> int:
-    active = pricing if pricing is not None else default_pricing_for(user_id)
-    return active.compute(jpy)
-
-
 def _build_item_embed(
     item: MercariItem, user_id: int, pricing: MercariPricing | None = None
 ) -> discord.Embed:
